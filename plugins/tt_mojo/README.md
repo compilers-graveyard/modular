@@ -2,7 +2,7 @@
 
 Mojo on tenstorrent hardware
 
-## Run ReLU, vector addition and 32x32 matmul on TT-Sim
+## Run the end-to-end tests on TT-Sim
 
 From the repository root, point `sim` at a directory with the Metalium SDK
 under `sdk/usr` and `libttsim_bh.so` and `soc_descriptor.yaml` under `sim/`.
@@ -22,6 +22,7 @@ cmake --build "$sim/build"
   --test_env=TT_METAL_DISABLE_SFPLOADMACRO=1 \
   --test_env=TT_METAL_HOME="$metal" --test_env=TT_METAL_RUNTIME_ROOT="$metal" \
   --test_env=TT_METAL_CACHE="$sim/.tt-cache" \
+  //plugins/tt_mojo/max/test:fused_e2e_test.mojo.test \
   //plugins/tt_mojo/max/test:relu_e2e_test.mojo.test \
   //plugins/tt_mojo/max/test:matmul_e2e_test.mojo.test \
   //plugins/tt_mojo/max/test:vector_addition_e2e_test.mojo.test
@@ -29,13 +30,15 @@ cmake --build "$sim/build"
 
 ## From Mojo to a single Tensix core
 
-1. `Mojo/lib/Compiler/TTLowering.h` identifies a guarded `global_idx.x` or
-   a zero-based, unit-stride loop. `Dataflow.h` follows the LLVM store to
-   its input loads. A Float32 select of `x if x > 0 else Float32(0)` lowers
-   to `relu_tile`. Two-input kernels support elementwise addition, subtraction
-   and multiplication, or a 32-step dot product over two 32x32 matrices.
-2. `TTKernelBuilder.h` emits the reader and writer from the buffer argument
-   positions, and the compute kernel from the operation and operand order.
+1. `Mojo/lib/Compiler/TTLowering.h` uses LLVM dominance, LoopInfo and
+   ScalarEvolution to check the index range and memory accesses. A matrix
+   product requires a zero-seeded sum of products over a contiguous row
+   and a strided column of one 32x32 tile.
+2. `Dataflow.h` visits LLVM instructions starting at the store, tracks
+   live tile registers and calls `TTKernelBuilder.h` in dependency order.
+   The fused test computes `ReLU(x * y + x)` in one compute kernel. The
+   multiply must keep `x` available for the add. Reader and writer kernels
+   use the original buffer argument positions.
    The compiler embeds all three sources in the in-memory object along with
    the entry point, output argument index and count width.
 3. The driver loads the shim from `MODULAR_TT_SHIM`. Metalium opens device 0
@@ -60,6 +63,7 @@ the raw Float32 simulator readback under `plugins/tt_mojo/build/`:
 | --- | --- | --- |
 | `relu/` | `reader.cpp`, `compute.cpp`, `writer.cpp` | `relu.f32` |
 | `vector_add/` | `reader.cpp`, `compute.cpp`, `writer.cpp` | `vector_add.f32` |
+| `fused/` | `reader.cpp`, `compute.cpp`, `writer.cpp` | `fused.f32` |
 | `matmul/` | `reader.cpp`, `compute.cpp`, `writer.cpp` | `matmul.f32` |
 
 Use `--nocache_test_results` to recreate these files even when Bazel reuses
