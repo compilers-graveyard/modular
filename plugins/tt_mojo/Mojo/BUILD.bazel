@@ -1,0 +1,49 @@
+load("//bazel:api.bzl", "modular_shared_library")
+
+package(default_visibility = ["//visibility:public"])
+
+# The compiler loads the TT target traits, lowering and backend via
+# MODULAR_COMPILER_PLUGINS.
+modular_shared_library(
+    name = "mojo-compiler-plugin",
+    srcs = glob([
+        "lib/**/*.cpp",
+        "lib/**/*.h",
+    ]),
+    copts = [
+        # PluginAnnouncer reports when the loader opens the shared library.
+        "-Wno-global-constructors",
+    ],
+    dynamic_deps = [
+        "@llvm-project//clang:clangBasic",
+        "@llvm-project//llvm:LLVM",
+        "//AsyncRT:RuntimeGlobals",
+        "//MLRT:Driver/Compilation",
+        "//Mojo:KGENPassCLOptions",
+        "//Mojo:TargetTraitsShared",
+        "//Support:Globals",
+        "//bazel/internal:MLIR",
+    ],
+    # The macro defaults this to ["include"]; this package has no such
+    # directory and exports no headers.
+    includes = [],
+    deps = [
+        "//Mojo:HostBackend",
+        "//Mojo:KGENToLLVM",
+        "//Mojo:Support",
+        "//Mojo:TargetBackend.headers",
+        "//Mojo:TargetLowering",
+        "//Mojo:TargetTraits",
+        "//Mojo:ToolCommon",
+        "//Support:Buffer",
+        "//Support:SymbolExport",
+        "//plugins/tt_mojo/common:bundle",
+        "@llvm-project//llvm:Analysis",
+        "@llvm-project//llvm:Core",
+        "@llvm-project//llvm:Support",
+        "@llvm-project//llvm:TargetParser",
+        "@llvm-project//mlir:IR",
+        "@llvm-project//mlir:LLVMDialect",
+        "@llvm-project//mlir:Support",
+    ],
+)

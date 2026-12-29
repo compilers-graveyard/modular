@@ -1,0 +1,43 @@
+load("//bazel:api.bzl", "mojo_library", "mojo_test")
+
+package(default_visibility = ["//visibility:private"])
+
+# Every test deps the switched aliases, `//max:max_mojo` and `@mojo//:std`,
+# never this plugin's labels, so every package in a test's closure sees the
+# same `max`.
+_DEPS = [
+    "//max:max_mojo",
+    "@mojo//:std",
+]
+
+mojo_library(
+    name = "tt_test",
+    testonly = True,
+    srcs = ["tt_test/__init__.mojo"],
+    target_compatible_with = ["//plugins/tt_mojo:tt_mojo_accelerator"],
+    validate_missing_docs = False,
+    deps = _DEPS,
+)
+
+# `max._plugin.tt_mojo_accel` exists only when `//max:max_mojo` selects this
+# plugin's overlay. The overlay is HAL-only, and the constraint is a sufficient
+# gate because `:tt_mojo-platform` turns HAL on with it.
+#
+# `mock_device_visible` is the end-to-end check through the HAL DeviceContext.
+# It is gated rather than tagged: without the platform, `has_accelerator()` is
+# false and it would pass vacuously. No `local`/`no-remote` tags: the device is
+# synthetic. A real backend's equivalent test needs them.
+[
+    mojo_test(
+        name = src + ".test",
+        srcs = [src],
+        data = [src] if src.endswith("_e2e_test.mojo") else [],
+        env = {
+            "TT_MOJO_TEST_SOURCE": "$(rootpath :%s)" % src,
+        } if src.endswith("_e2e_test.mojo") else {},
+        tags = ["manual", "local", "no-remote"] if src.endswith("_e2e_test.mojo") else [],
+        target_compatible_with = ["//plugins/tt_mojo:tt_mojo_accelerator"],
+        deps = _DEPS + ([":tt_test"] if src.endswith("_e2e_test.mojo") else []),
+    )
+    for src in glob(["*.mojo"])
+]

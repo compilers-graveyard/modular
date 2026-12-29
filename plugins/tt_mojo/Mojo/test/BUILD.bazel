@@ -1,0 +1,25 @@
+load("//bazel:api.bzl", "lit_tests")
+
+package(default_visibility = ["//visibility:private"])
+
+# Load the TT compiler plugin and exercise kernel compilation.
+lit_tests(
+    name = "kgen",
+    srcs = [
+        "plugin_enabled.mojo",
+        "unsupported_kernel.mojo",
+        "vector_addition.mojo",
+        "vector_addition_thread_id.mojo",
+    ],
+    env = {
+        "MODULAR_COMPILER_PLUGINS": "$(rootpath //plugins/tt_mojo/Mojo:mojo-compiler-plugin)",
+    },
+    # Non-empty `mojo_deps` is what makes the macro export the
+    # MODULAR_MOJO_MAX_* driver environment the `%mojo-build` substitution
+    # needs.
+    mojo_deps = ["//max:max_mojo", "@mojo//:std"],
+    tools = [
+        "//Mojo/tools/mojo",
+        "//plugins/tt_mojo/Mojo:mojo-compiler-plugin",
+    ],
+)
