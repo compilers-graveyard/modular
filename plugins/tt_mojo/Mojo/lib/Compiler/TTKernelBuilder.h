@@ -2,6 +2,7 @@
 
 #include "plugins/tt_mojo/common/Bundle.h"
 #include "llvm/ADT/ArrayRef.h"
+#include "llvm/ADT/SmallVector.h"
 #include "llvm/ADT/StringRef.h"
 #include "llvm/Support/raw_ostream.h"
 
@@ -12,11 +13,6 @@ namespace tensix {
 struct Stream {
   unsigned arg;
   unsigned cb;
-};
-
-struct Dataflow {
-  Stream lhs, rhs, result;
-  llvm::StringRef op;
 };
 
 inline void emitDataflow(llvm::raw_ostream &os, llvm::ArrayRef<Stream> streams,
@@ -57,65 +53,81 @@ inline void emitDataflow(llvm::raw_ostream &os, llvm::ArrayRef<Stream> streams,
   os << "  }\n}\n";
 }
 
-inline void emitKernels(const Dataflow &flow, Bundle &bundle) {
-  Stream streams[] = {flow.lhs, flow.rhs};
-  if (bundle.inputs == 2 && streams[0].arg > streams[1].arg)
-    std::swap(streams[0], streams[1]);
-  llvm::ArrayRef<Stream> inputs(streams, bundle.inputs);
-  bundle.output = flow.result.arg;
-  llvm::raw_string_ostream reader(bundle.reader), writer(bundle.writer);
-  emitDataflow(reader, inputs, false, bundle.inputs + 1);
-  emitDataflow(writer, {flow.result}, true, bundle.inputs + 1);
+class TTKernelBuilder {
+  std::string body;
+  llvm::raw_string_ostream code{body};
+  unsigned row = 0, col = 0;
+  bool usesRelu = false, usesBinary = false;
 
-  llvm::raw_string_ostream os(bundle.compute);
-  const auto dst = flow.result.cb;
-  os << "#include \"api/compute/compute_kernel_api.h\"\n"
-        "#include \"api/compute/common.h\"\n";
-  if (bundle.matmul)
-    os << "#include \"api/compute/matmul.h\"\n";
-  else if (bundle.inputs == 1)
-    os << "#include \"api/compute/tile_move_copy.h\"\n"
-          "#include \"api/compute/eltwise_unary/relu.h\"\n";
-  else
-    os << "#include \"api/compute/tile_move_copy.h\"\n"
-          "#include \"api/compute/eltwise_binary.h\"\n"
-          "#include \"api/compute/eltwise_binary_sfpu.h\"\n";
-  os << "void kernel_main() {\n"
-        "  const uint32_t tiles = get_arg_val<uint32_t>(0);\n";
-  if (bundle.matmul)
-    os << "  compute_kernel_hw_startup<SrcOrder::Reverse>(" << flow.lhs.cb
-       << ", " << flow.rhs.cb << ", " << dst << ");\n"
-       << "  matmul_init(" << flow.lhs.cb << ", " << flow.rhs.cb << ");\n";
-  else
-    os << "  compute_kernel_hw_startup(" << inputs[0].cb << ", " << dst
-       << ");\n";
-  os << "  for (uint32_t t = 0; t < tiles; ++t) {\n";
-  for (auto input : inputs)
-    os << "    cb_wait_front(" << input.cb << ", 1);\n";
-  os << "    tile_regs_acquire();\n";
-  if (bundle.matmul) {
-    os << "    matmul_tiles(" << flow.lhs.cb << ", " << flow.rhs.cb
-       << ", 0, 0, 0);\n";
-  } else {
-    os << "    copy_init(" << inputs[0].cb << ");\n";
-    for (auto input : inputs)
-      os << "    copy_tile(" << input.cb << ", 0, " << input.cb << ");\n";
-    if (bundle.inputs == 1)
-      os << "    " << flow.op << "_tile_init();\n    " << flow.op
-         << "_tile(0);\n";
-    else
-      os << "    " << flow.op << "_binary_tile_init();\n"
-         << "    " << flow.op << "_binary_tile(" << flow.lhs.cb << ", "
-         << flow.rhs.cb << ", 0);\n";
+public:
+  void binary(llvm::StringRef op, unsigned lhs, unsigned rhs, unsigned dst) {
+    usesBinary = true;
+    code << "    " << op << "_binary_tile_init();\n"
+         << "    " << op << "_binary_tile(" << lhs << ", " << rhs << ", " << dst
+         << ");\n";
   }
-  os << "    tile_regs_commit();\n    tile_regs_wait();\n"
-     << "    cb_reserve_back(" << dst << ", 1);\n"
-     << "    pack_tile(0, " << dst << ");\n"
-     << "    cb_push_back(" << dst
-     << ", 1);\n"
-        "    tile_regs_release();\n";
-  for (auto input : inputs)
-    os << "    cb_pop_front(" << input.cb << ", 1);\n";
-  os << "  }\n}\n";
-}
+
+  void relu(unsigned reg) {
+    usesRelu = true;
+    code << "    relu_tile_init();\n    relu_tile(" << reg << ");\n";
+  }
+
+  void matmul(unsigned lhs, unsigned rhs, unsigned dst) {
+    row = lhs;
+    col = rhs;
+    code << "    matmul_tiles(" << lhs << ", " << rhs << ", 0, 0, " << dst
+         << ");\n";
+  }
+
+  void finish(Bundle &bundle, unsigned result) {
+    constexpr unsigned dst = 16;
+    llvm::SmallVector<Stream, 2> inputs;
+    for (unsigned arg = 0; arg <= bundle.inputs; ++arg)
+      if (arg != bundle.output)
+        inputs.push_back({arg, static_cast<unsigned>(inputs.size())});
+    llvm::raw_string_ostream reader(bundle.reader), writer(bundle.writer);
+    emitDataflow(reader, inputs, false, bundle.inputs + 1);
+    emitDataflow(writer, {Stream{bundle.output, dst}}, true, bundle.inputs + 1);
+
+    llvm::raw_string_ostream os(bundle.compute);
+    os << "#include \"api/compute/compute_kernel_api.h\"\n"
+          "#include \"api/compute/common.h\"\n";
+    if (bundle.matmul)
+      os << "#include \"api/compute/matmul.h\"\n";
+    else
+      os << "#include \"api/compute/tile_move_copy.h\"\n";
+    if (usesRelu)
+      os << "#include \"api/compute/eltwise_unary/relu.h\"\n";
+    if (usesBinary)
+      os << "#include \"api/compute/eltwise_binary.h\"\n"
+            "#include \"api/compute/eltwise_binary_sfpu.h\"\n";
+    os << "void kernel_main() {\n"
+          "  const uint32_t tiles = get_arg_val<uint32_t>(0);\n";
+    if (bundle.matmul)
+      os << "  compute_kernel_hw_startup<SrcOrder::Reverse>(" << row << ", "
+         << col << ", " << dst << ");\n"
+         << "  matmul_init(" << row << ", " << col << ");\n";
+    else
+      os << "  compute_kernel_hw_startup(" << inputs[0].cb << ", " << dst
+         << ");\n";
+    os << "  for (uint32_t t = 0; t < tiles; ++t) {\n";
+    for (auto input : inputs)
+      os << "    cb_wait_front(" << input.cb << ", 1);\n";
+    os << "    tile_regs_acquire();\n";
+    if (!bundle.matmul) {
+      os << "    copy_init(" << inputs[0].cb << ");\n";
+      for (auto input : inputs)
+        os << "    copy_tile(" << input.cb << ", 0, " << input.cb << ");\n";
+    }
+    os << body << "    tile_regs_commit();\n    tile_regs_wait();\n"
+       << "    cb_reserve_back(" << dst << ", 1);\n"
+       << "    pack_tile(" << result << ", " << dst << ");\n"
+       << "    cb_push_back(" << dst
+       << ", 1);\n"
+          "    tile_regs_release();\n";
+    for (auto input : inputs)
+      os << "    cb_pop_front(" << input.cb << ", 1);\n";
+    os << "  }\n}\n";
+  }
+};
 } // namespace tensix
