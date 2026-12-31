@@ -6,7 +6,7 @@
 #include "llvm/ADT/StringRef.h"
 #include "llvm/Support/raw_ostream.h"
 
-namespace tensix {
+namespace Tensix {
 
 // Arg is the original Mojo pointer position. Input circular buffers are
 // allocated in argument order, but the operation uses LLVM operand order.
@@ -130,4 +130,4 @@ public:
     os << "  }\n}\n";
   }
 };
-} // namespace tensix
+} // namespace Tensix

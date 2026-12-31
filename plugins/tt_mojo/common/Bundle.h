@@ -3,7 +3,7 @@
 #include <string>
 #include <string_view>
 
-namespace tensix {
+namespace Tensix {
 
 // TT1 (unary), TT2 (binary) and TTM (matmul) store count width and output
 // index, then four NUL-terminated strings. No filesystem paths or host
@@ -52,4 +52,4 @@ inline bool decode(std::string_view data, Bundle &bundle) {
   }
   return data.empty();
 }
-} // namespace tensix
+} // namespace Tensix

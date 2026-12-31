@@ -35,7 +35,7 @@ mojo_library(
         env = {
             "TT_MOJO_TEST_SOURCE": "$(rootpath :%s)" % src,
         } if src.endswith("_e2e_test.mojo") else {},
-        tags = ["manual", "local", "no-remote"] if src.endswith("_e2e_test.mojo") else [],
+        # tags = ["manual", "local", "no-remote"] if src.endswith("_e2e_test.mojo") else [],
         target_compatible_with = ["//plugins/tt_mojo:tt_mojo_accelerator"],
         deps = _DEPS + ([":tt_test"] if src.endswith("_e2e_test.mojo") else []),
     )

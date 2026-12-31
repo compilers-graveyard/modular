@@ -43,4 +43,4 @@ def kernel(result: Ptr, a: Ptr, b: Ptr, n: Int32):
 
 
 def main():
-    print(compile_info[kernel, emission_kind=.object, target=TT]().function_name)
+    _ = compile_info[kernel, emission_kind=.object, target=TT]()

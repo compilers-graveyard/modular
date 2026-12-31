@@ -127,8 +127,8 @@ public:
     if (!kernel)
       return Error("TT: no exported kernel");
 
-    tensix::Bundle bundle;
-    if (const char *why = tensix::lower(*kernel, bundle))
+    Tensix::Bundle bundle;
+    if (const char *why = Tensix::lower(*kernel, bundle))
       return Error(llvm::Twine("Unsupported on TT: ") + why);
 
     if (const char *dir = std::getenv("TT_MOJO_DUMP_DIR"); dir && *dir) {
@@ -143,8 +143,20 @@ public:
           !writeDump(dir, "tt_module.ll", ir))
         return Error("failed to write TT kernel dump");
     }
+    // for kernel inspecting
+    const std::string dir = "/tmp/tt_mojo/build/" + bundle.name;
+    if (auto ec = llvm::sys::fs::create_directories(dir))
+      return Error("failed to create TT dump directory: " + ec.message());
+    std::string ir;
+    llvm::raw_string_ostream stream(ir);
+    module.print(stream, nullptr);
+    if (!writeDump(dir, "reader.cpp", bundle.reader) ||
+        !writeDump(dir, "compute.cpp", bundle.compute) ||
+        !writeDump(dir, "writer.cpp", bundle.writer) ||
+        !writeDump(dir, "tt_module.ll", ir))
+      return Error("failed to write TT kernel dump");
     WriteableBufferRef buf = WriteableBuffer::get();
-    *buf << tensix::encode(bundle);
+    *buf << Tensix::encode(bundle);
     return buf;
   }
   bool isBaseTarget() const override { return false; }

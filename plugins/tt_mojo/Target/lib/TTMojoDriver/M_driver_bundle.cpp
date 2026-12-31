@@ -16,8 +16,8 @@ M_driver_bundle_load(M_driver_context_t context,
   const auto &data = bundle->mapped_data;
   if (!data.data || !data.size || data.size > 65536)
     return M_DRIVER_STATUS_BAD_BUNDLE;
-  tensix::Bundle program;
-  if (!tensix::decode({data.data, data.size}, program))
+  Tensix::Bundle program;
+  if (!Tensix::decode({data.data, data.size}, program))
     return M_DRIVER_STATUS_BAD_BUNDLE;
   *runtime_bundle = new M_driver_runtime_bundle{context, std::move(program)};
   return 0;

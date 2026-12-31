@@ -6,7 +6,7 @@
 #include "llvm/ADT/SmallBitVector.h"
 #include "llvm/IR/InstVisitor.h"
 
-namespace tensix {
+namespace Tensix {
 
 class CodeGen : public llvm::InstVisitor<CodeGen, const char *> {
   KernelAnalysis &analysis;
@@ -175,4 +175,4 @@ inline const char *lower(llvm::Function &fn, Bundle &bundle) {
   bundle.boundBytes = limitType->isIntegerTy(32) ? 4 : 8;
   return CodeGen(analysis, bundle).run();
 }
-} // namespace tensix
+} // namespace Tensix

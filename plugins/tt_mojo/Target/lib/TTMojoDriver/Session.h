@@ -7,7 +7,7 @@
 #include <mutex>
 #include <string>
 
-namespace tensix { // NOLINT(readability-identifier-naming)
+namespace Tensix { // NOLINT(readability-identifier-naming)
 struct Allocation {
   uint64_t bytes;
   tt_buf *buffer;
@@ -33,10 +33,10 @@ struct Session {
   decltype(&tt_launch) tt_launchFn = nullptr;
   decltype(&tt_finish) tt_finishFn = nullptr;
 };
-} // namespace tensix
+} // namespace Tensix
 
 struct M_driver_context {
-  std::shared_ptr<tensix::Session> session;
+  std::shared_ptr<Tensix::Session> session;
 };
 struct M_driver_queue {
   M_driver_context_t context;
@@ -48,7 +48,7 @@ struct M_driver_memory {
 };
 struct M_driver_runtime_bundle {
   M_driver_context_t context;
-  tensix::Bundle program;
+  Tensix::Bundle program;
 };
 struct M_driver_function {
   M_driver_runtime_bundle bundle;

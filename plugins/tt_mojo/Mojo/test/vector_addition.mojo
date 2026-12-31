@@ -34,5 +34,4 @@ def vector_add(a: Ptr, b: Ptr, c: Ptr, n: Int32):
 
 
 def main():
-    var obj = compile_info[vector_add, emission_kind=.object, target=TT]()
-    print(obj.function_name)
+    _ = compile_info[vector_add, emission_kind=.object, target=TT]()

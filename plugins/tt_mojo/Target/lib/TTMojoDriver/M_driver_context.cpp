@@ -32,7 +32,7 @@ M_driver_status_t M_driver_context_create(M_driver_device_t device,
   if (context == nullptr)
     return M_DRIVER_STATUS_INVALID_ARG;
   // The metadata-only device probe must work without loading Metalium.
-  auto session = tensix::Session::open();
+  auto session = Tensix::Session::open();
   if (!session)
     return M_DRIVER_STATUS_BAD_DEVICE;
   *context = new M_driver_context{std::move(session)};

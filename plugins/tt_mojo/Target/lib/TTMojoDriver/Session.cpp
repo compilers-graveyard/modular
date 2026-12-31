@@ -3,7 +3,7 @@
 #include <cstdlib>
 #include <dlfcn.h>
 
-namespace tensix {
+namespace Tensix {
 namespace {
 template <typename T>
 bool loadSymbol(void *lib, T &symbol, const char *name) {
@@ -62,4 +62,4 @@ M_driver_status_t Session::check(int result) const {
   return M_DRIVER_STATUS_UNKNOWN_ERROR;
 }
 
-} // namespace tensix
+} // namespace Tensix

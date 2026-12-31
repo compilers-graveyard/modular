@@ -12,7 +12,7 @@
 #include "llvm/IR/InstIterator.h"
 #include "llvm/IR/PatternMatch.h"
 
-namespace tensix {
+namespace Tensix {
 
 class KernelAnalysis {
   llvm::DominatorTree dom;
@@ -219,4 +219,4 @@ public:
            isTileAccess(col, loop, width, false);
   }
 };
-} // namespace tensix
+} // namespace Tensix

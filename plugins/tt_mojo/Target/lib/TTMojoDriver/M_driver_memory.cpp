@@ -2,7 +2,7 @@
 #include "Session.h"
 #include <cstring>
 
-using namespace tensix;
+using namespace Tensix;
 
 M_driver_status_t M_driver_memory_alloc_pinned(M_driver_context_t context,
                                                [[maybe_unused]] uint64_t size,

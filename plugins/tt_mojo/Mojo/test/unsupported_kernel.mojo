@@ -32,4 +32,4 @@ def kernel():
 
 
 def main():
-    print(compile_info[kernel, emission_kind=.object, target=TT]().asm)
+    _ = compile_info[kernel, emission_kind=.object, target=TT]()
